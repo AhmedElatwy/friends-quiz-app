@@ -1,0 +1,16 @@
+# Python / Flet local runtime & build artifacts
+__pycache__/
+*.py[cod]
+.flet/
+build/
+dist/
+*.tmp
+
+# Local saved state & generated APK archive
+game_data.json
+reported_questions.json
+FriendsQuiz-APK.zip
+
+# Local source CSVs & unoptimized 2MB root logo (optimized assets/logo.png is tracked)
+*.csv
+/logo.png
