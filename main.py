@@ -114,7 +114,7 @@ def main(page: ft.Page):
     page.rtl = True
     page.theme_mode = ft.ThemeMode.DARK
     page.bgcolor = BG_DARK
-    page.padding = ft.Padding.symmetric(horizontal=14, vertical=10)
+    page.padding = ft.Padding.symmetric(horizontal=12, vertical=6)
     try:
         page.theme = ft.Theme(color_scheme_seed=ft.Colors.INDIGO)
     except Exception:
@@ -437,6 +437,9 @@ def main(page: ft.Page):
     category_limits: dict[str, int] = {}
 
     # حالة السؤال النشط والرهان ووسائل المساعدة
+    selected_category = "الكل"
+    selected_difficulty = "الكل"
+    selected_bettor_name = ""
     current_question = {
         "q": "اضغط على «سؤال جديد» لبدء الجولة!",
         "a": "",
@@ -509,71 +512,73 @@ def main(page: ft.Page):
     page.appbar = ft.AppBar(
         bgcolor=SURFACE,
         elevation=0,
-        toolbar_height=60,
+        toolbar_height=52,
         title=ft.Row(
-            spacing=10,
+            spacing=8,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             controls=[
                 ft.Image(
                     src=LOGO_SRC,
-                    width=42,
-                    height=42,
+                    width=36,
+                    height=36,
                     fit=ft.BoxFit.CONTAIN,
                 ),
-                ft.Text(APP_NAME, size=18, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
+                ft.Text(APP_NAME, size=17, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
             ],
         ),
         actions=[sound_toggle_btn, appbar_sync_chip],
     )
 
     # =========================================================================
-    # المؤقت الاختياري (Countdown Timer +15s مع كوباية الشاي)
+    # المؤقت الاختياري المدمج في الشريط العلوي (Countdown Timer +15s)
     # =========================================================================
-    timer_text = ft.Text(f"{DEFAULT_TIMER_SECONDS} ث", size=13, weight=ft.FontWeight.BOLD, color=ACCENT_CYAN)
-    timer_bar = ft.ProgressBar(
-        value=1.0,
-        bar_height=6,
-        color=ACCENT_CYAN,
-        bgcolor=SURFACE_ALT,
-        border_radius=ft.BorderRadius.all(4),
-        expand=True,
+    timer_chip_icon = ft.Icon(
+        ft.Icons.TIMER if timer_enabled else ft.Icons.TIMER_OFF,
+        size=15,
+        color=ACCENT_CYAN if timer_enabled else TEXT_MUTED,
     )
-    timer_container = ft.Container(
-        visible=timer_enabled,
-        padding=ft.Padding.symmetric(horizontal=12, vertical=7),
-        bgcolor=SURFACE,
-        border=ft.Border.all(1, BORDER_SUBTLE),
-        border_radius=ft.BorderRadius.all(12),
-        content=ft.Row(
-            spacing=10,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            controls=[
-                ft.Icon(ft.Icons.TIMER, size=18, color=ACCENT_CYAN),
-                timer_bar,
-                timer_text,
-            ],
-        ),
+    timer_chip_text = ft.Text(
+        f"{DEFAULT_TIMER_SECONDS} ث" if timer_enabled else "مؤقت",
+        size=11,
+        weight=ft.FontWeight.BOLD,
+        color=ACCENT_CYAN if timer_enabled else TEXT_MUTED,
     )
 
     def refresh_timer_ui():
-        frac = max(0.0, min(1.0, timer_seconds_left / max(1, timer_total_seconds)))
-        timer_bar.value = frac
+        if not timer_enabled:
+            timer_chip_icon.icon = ft.Icons.TIMER_OFF
+            timer_chip_icon.color = TEXT_MUTED
+            timer_chip_text.value = "مؤقت"
+            timer_chip_text.color = TEXT_MUTED
+            timer_chip.border = ft.Border.all(1, BORDER_SUBTLE)
+            timer_chip.bgcolor = SURFACE
+            return
+
+        timer_chip_icon.icon = ft.Icons.TIMER
         if timer_seconds_left <= 0:
-            timer_text.value = "انتهى الوقت!"
-            timer_text.color = ACCENT_DANGER
-            timer_bar.color = ACCENT_DANGER
+            timer_chip_text.value = "0 ث!"
+            timer_chip_text.color = ACCENT_DANGER
+            timer_chip_icon.color = ACCENT_DANGER
+            timer_chip.border = ft.Border.all(1.5, ACCENT_DANGER)
+            timer_chip.bgcolor = "#3B0D14"
         elif timer_seconds_left <= 5:
-            timer_text.value = f"{timer_seconds_left} ث"
-            timer_text.color = ACCENT_DANGER
-            timer_bar.color = ACCENT_DANGER
+            timer_chip_text.value = f"{timer_seconds_left} ث"
+            timer_chip_text.color = ACCENT_DANGER
+            timer_chip_icon.color = ACCENT_DANGER
+            timer_chip.border = ft.Border.all(1.5, ACCENT_DANGER)
+            timer_chip.bgcolor = "#3B0D14"
         elif timer_seconds_left <= 10:
-            timer_text.value = f"{timer_seconds_left} ث"
-            timer_text.color = ACCENT_WARNING
-            timer_bar.color = ACCENT_WARNING
+            timer_chip_text.value = f"{timer_seconds_left} ث"
+            timer_chip_text.color = ACCENT_WARNING
+            timer_chip_icon.color = ACCENT_WARNING
+            timer_chip.border = ft.Border.all(1.5, ACCENT_WARNING)
+            timer_chip.bgcolor = "#3B2506"
         else:
-            timer_text.value = f"{timer_seconds_left} ث"
-            timer_text.color = ACCENT_CYAN
-            timer_bar.color = ACCENT_CYAN
+            timer_chip_text.value = f"{timer_seconds_left} ث"
+            timer_chip_text.color = ACCENT_CYAN
+            timer_chip_icon.color = ACCENT_CYAN
+            timer_chip.border = ft.Border.all(1, ACCENT_CYAN)
+            timer_chip.bgcolor = SURFACE
 
     def _timer_loop(my_gen: int):
         nonlocal timer_seconds_left, timer_running
@@ -600,6 +605,7 @@ def main(page: ft.Page):
         nonlocal timer_seconds_left, timer_total_seconds, timer_gen, timer_running
         if not timer_enabled:
             stop_timer()
+            refresh_timer_ui()
             return
         with timer_lock:
             timer_gen += 1
@@ -607,7 +613,6 @@ def main(page: ft.Page):
             timer_seconds_left = max(1, seconds)
             timer_total_seconds = max(DEFAULT_TIMER_SECONDS, seconds)
             timer_running = True
-        timer_container.visible = True
         refresh_timer_ui()
         safe_update()
         try:
@@ -622,8 +627,6 @@ def main(page: ft.Page):
         nonlocal timer_enabled, timer_seconds_left, timer_total_seconds, timer_running, timer_gen
         if not timer_enabled:
             timer_enabled = True
-            timer_toggle_btn.icon = ft.Icons.TIMER
-            timer_toggle_btn.icon_color = ACCENT_CYAN
             save_data()
             start_round_timer(DEFAULT_TIMER_SECONDS + extra)
             return
@@ -640,7 +643,6 @@ def main(page: ft.Page):
             else:
                 my_gen = timer_gen
 
-        timer_container.visible = True
         refresh_timer_ui()
         safe_update()
         if need_restart:
@@ -653,36 +655,47 @@ def main(page: ft.Page):
             threading.Thread(target=_timer_loop, args=(my_gen,), daemon=True).start()
 
     def toggle_timer_setting(e=None):
-        nonlocal timer_enabled
+        nonlocal timer_enabled, timer_seconds_left, timer_total_seconds
         sfx.play("click")
         timer_enabled = not timer_enabled
-        timer_toggle_btn.icon = ft.Icons.TIMER if timer_enabled else ft.Icons.TIMER_OFF
-        timer_toggle_btn.icon_color = ACCENT_CYAN if timer_enabled else TEXT_MUTED
-        timer_container.visible = timer_enabled
         save_data()
         if timer_enabled:
             if has_active_question and question_revealed:
                 start_round_timer(DEFAULT_TIMER_SECONDS)
             else:
                 with timer_lock:
-                    nonlocal timer_seconds_left, timer_total_seconds
                     timer_seconds_left = DEFAULT_TIMER_SECONDS
                     timer_total_seconds = DEFAULT_TIMER_SECONDS
                 refresh_timer_ui()
                 notify("تم تفعيل مؤقت 30 ثانية للجولة.", bgcolor="#065F46")
         else:
             stop_timer()
+            refresh_timer_ui()
             notify("تم إيقاف المؤقت.")
         safe_update()
 
+    timer_chip = ft.Container(
+        on_click=toggle_timer_setting,
+        ink=True,
+        tooltip="تشغيل / إيقاف المؤقت (30 ثانية)",
+        padding=ft.Padding.symmetric(horizontal=9, vertical=5),
+        bgcolor=SURFACE,
+        border=ft.Border.all(1, ACCENT_CYAN if timer_enabled else BORDER_SUBTLE),
+        border_radius=ft.BorderRadius.all(12),
+        content=ft.Row(
+            spacing=4,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[timer_chip_icon, timer_chip_text],
+        ),
+    )
+
     # =========================================================================
-    # 1. شاشة اللعب (Game Arena)
+    # 1. شاشة اللعب المدمجة (Compact Game Arena)
     # =========================================================================
-    def get_filtered_pool_stats(selected_cat: str, selected_diff: str) -> tuple[int, int, int]:
-        cat_clean = (selected_cat or "الكل").strip()
-        diff_clean = (selected_diff or "الكل").strip()
+    def get_filtered_pool_stats(cat_val: str, diff_val: str) -> tuple[int, int, int]:
+        cat_clean = (cat_val or "الكل").strip()
+        diff_clean = (diff_val or "الكل").strip()
         with data_lock:
-            total_all = len(questions)
             used_all = sum(1 for q in questions if q.get("used", False))
             matching = [
                 q
@@ -693,28 +706,178 @@ def main(page: ft.Page):
             remaining = sum(1 for q in matching if not q.get("used", False))
             return remaining, len(matching), used_all
 
-    mode_badge_text = ft.Text(GAME_MODES[game_mode], size=12, color=TEXT_PRIMARY, weight=ft.FontWeight.BOLD)
+    mode_badge_text = ft.Text(GAME_MODES[game_mode], size=11, color=TEXT_PRIMARY, weight=ft.FontWeight.BOLD)
     mode_badge_pill = ft.Container(
-        padding=ft.Padding.symmetric(horizontal=9, vertical=5),
+        padding=ft.Padding.symmetric(horizontal=8, vertical=3),
         bgcolor=ACCENT_PRIMARY,
-        border_radius=ft.BorderRadius.all(10),
+        border_radius=ft.BorderRadius.all(8),
         content=mode_badge_text,
     )
-    target_badge_text = ft.Text("", size=12, color=ACCENT_WARNING, weight=ft.FontWeight.BOLD)
-    remaining_badge_text = ft.Text("", size=12, color=ACCENT_CYAN, weight=ft.FontWeight.BOLD)
+    target_badge_text = ft.Text("", size=11, color=ACCENT_WARNING, weight=ft.FontWeight.BOLD)
+    remaining_badge_text = ft.Text("", size=11, color=ACCENT_CYAN, weight=ft.FontWeight.BOLD)
 
-    timer_toggle_btn = ft.IconButton(
-        icon=ft.Icons.TIMER if timer_enabled else ft.Icons.TIMER_OFF,
-        icon_color=ACCENT_CYAN if timer_enabled else TEXT_MUTED,
-        icon_size=20,
-        tooltip="تشغيل / إيقاف المؤقت (30 ثانية)",
-        on_click=toggle_timer_setting,
+    filter_pill_text = ft.Text(
+        f"{selected_category} • {selected_difficulty} ▾",
+        size=11,
+        weight=ft.FontWeight.BOLD,
+        color=TEXT_PRIMARY,
+        max_lines=1,
+        overflow=ft.TextOverflow.ELLIPSIS,
+    )
+
+    def open_filter_dialog(e=None):
+        sfx.play("click")
+        cats = get_available_categories()
+        cat_dd = make_dropdown(
+            label="التصنيف",
+            value=selected_category if selected_category in cats else "الكل",
+            width=300,
+            options=[ft.dropdown.Option(c) for c in cats],
+        )
+        diff_dd = make_dropdown(
+            label="الصعوبة",
+            value=selected_difficulty if selected_difficulty in DIFFICULTY_FILTERS else "الكل",
+            width=300,
+            options=[ft.dropdown.Option(d) for d in DIFFICULTY_FILTERS],
+        )
+
+        def apply_filters(ev):
+            nonlocal selected_category, selected_difficulty
+            selected_category = cat_dd.value or "الكل"
+            selected_difficulty = diff_dd.value or "الكل"
+            close_dialog(dlg)
+            update_play_counters()
+            sfx.play("click")
+            safe_update()
+
+        dlg = ft.AlertDialog(
+            modal=True,
+            bgcolor=SURFACE,
+            shape=ft.RoundedRectangleBorder(radius=18),
+            title=ft.Row(
+                spacing=8,
+                controls=[
+                    ft.Icon(ft.Icons.FILTER_LIST, color=ACCENT_CYAN),
+                    ft.Text("تصفية الأسئلة", size=17, weight=ft.FontWeight.BOLD),
+                ],
+            ),
+            content=ft.Container(
+                width=310,
+                content=ft.Column(tight=True, spacing=12, controls=[cat_dd, diff_dd]),
+            ),
+            actions=[
+                make_btn("إلغاء", on_click=lambda ev: close_dialog(dlg), outlined=True, compact=True),
+                make_btn("تطبيق", icon=ft.Icons.CHECK, on_click=apply_filters, bgcolor=ACCENT_PRIMARY, compact=True),
+            ],
+        )
+        open_dialog(dlg)
+
+    filter_pill = ft.Container(
+        on_click=open_filter_dialog,
+        ink=True,
+        tooltip="اختيار التصنيف ومستوى الصعوبة",
+        padding=ft.Padding.symmetric(horizontal=9, vertical=5),
+        bgcolor=SURFACE,
+        border=ft.Border.all(1, BORDER_SUBTLE),
+        border_radius=ft.BorderRadius.all(12),
+        content=ft.Row(
+            spacing=5,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.Icon(ft.Icons.FILTER_LIST, size=15, color=ACCENT_CYAN),
+                filter_pill_text,
+            ],
+        ),
+    )
+
+    def confirm_reset_scores_dialog(e=None):
+        sfx.play("click")
+
+        def do_reset(ev):
+            close_dialog(dlg)
+            reset_round_state()
+
+        dlg = ft.AlertDialog(
+            modal=True,
+            bgcolor=SURFACE,
+            shape=ft.RoundedRectangleBorder(radius=18),
+            title=ft.Row(
+                spacing=8,
+                controls=[
+                    ft.Icon(ft.Icons.SCOREBOARD_OUTLINED, color=ACCENT_WARNING),
+                    ft.Text("تصفير نقاط الجولة", size=16, weight=ft.FontWeight.BOLD),
+                ],
+            ),
+            content=ft.Text("هل تريد تصفير نقاط اللاعبين فقط؟\n(سيتم أيضاً إعادة الأرواح ووسائل المساعدة للجولة الجديدة)", size=13, color=TEXT_MUTED),
+            actions=[
+                make_btn("إلغاء", on_click=lambda ev: close_dialog(dlg), outlined=True, compact=True),
+                make_btn("تصفير النقاط", icon=ft.Icons.RESTART_ALT, on_click=do_reset, bgcolor=ACCENT_WARNING, color="#0B1120", compact=True),
+            ],
+        )
+        open_dialog(dlg)
+
+    def confirm_reset_questions_dialog(e=None):
+        with data_lock:
+            used_all = sum(1 for q in questions if q.get("used", False))
+        if used_all == 0:
+            return
+        sfx.play("click")
+
+        def do_reset_q(ev):
+            close_dialog(dlg)
+            reset_questions_pool()
+
+        dlg = ft.AlertDialog(
+            modal=True,
+            bgcolor=SURFACE,
+            shape=ft.RoundedRectangleBorder(radius=18),
+            title=ft.Row(
+                spacing=8,
+                controls=[
+                    ft.Icon(ft.Icons.QUIZ_OUTLINED, color=ACCENT_CYAN),
+                    ft.Text("إعادة تفعيل الأسئلة", size=16, weight=ft.FontWeight.BOLD),
+                ],
+            ),
+            content=ft.Text(f"هل تريد إعادة تفعيل كل الأسئلة المستخدمة ({used_all} سؤال)؟", size=13, color=TEXT_MUTED),
+            actions=[
+                make_btn("إلغاء", on_click=lambda ev: close_dialog(dlg), outlined=True, compact=True),
+                make_btn("إعادة التفعيل", icon=ft.Icons.RESTORE, on_click=do_reset_q, bgcolor=ACCENT_CYAN, color="#0B1120", compact=True),
+            ],
+        )
+        open_dialog(dlg)
+
+    reset_scores_btn = ft.Container(
+        on_click=confirm_reset_scores_dialog,
+        ink=True,
+        tooltip="تصفير نقاط الجولة",
+        padding=ft.Padding.symmetric(horizontal=7, vertical=5),
+        bgcolor=SURFACE,
+        border=ft.Border.all(1, ACCENT_WARNING),
+        border_radius=ft.BorderRadius.all(10),
+        content=ft.Icon(ft.Icons.SCOREBOARD_OUTLINED, size=17, color=ACCENT_WARNING),
+    )
+
+    reset_q_badge_text = ft.Text("0", size=10, weight=ft.FontWeight.BOLD, color=ACCENT_CYAN)
+    reset_q_icon = ft.Icon(ft.Icons.QUIZ_OUTLINED, size=17, color=ACCENT_CYAN)
+    reset_questions_btn = ft.Container(
+        on_click=confirm_reset_questions_dialog,
+        ink=True,
+        tooltip="إعادة تفعيل الأسئلة المستخدمة (0)",
+        padding=ft.Padding.symmetric(horizontal=7, vertical=5),
+        bgcolor=SURFACE,
+        border=ft.Border.all(1, BORDER_SUBTLE),
+        border_radius=ft.BorderRadius.all(10),
+        opacity=0.4,
+        content=ft.Row(
+            spacing=3,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[reset_q_icon, reset_q_badge_text],
+        ),
     )
 
     def update_play_counters():
-        selected_cat = category_dropdown.value or "الكل"
-        selected_diff = difficulty_dropdown.value or "الكل"
-        remaining, pool_total, used_all = get_filtered_pool_stats(selected_cat, selected_diff)
+        remaining, pool_total, used_all = get_filtered_pool_stats(selected_category, selected_difficulty)
+        filter_pill_text.value = f"{selected_category} • {selected_difficulty} ▾"
 
         mode_badge_text.value = GAME_MODES.get(game_mode, "الوضع العادي")
         if game_mode == GAME_MODE_BET:
@@ -730,43 +893,28 @@ def main(page: ft.Page):
             target_badge_text.value = f"الهدف: {target_score}"
 
         remaining_badge_text.value = f"{remaining}/{pool_total}"
-        reset_pool_btn.content = (
-            f"إعادة تفعيل الأسئلة ({used_all} مستخدم)" if used_all > 0 else "إعادة تفعيل كل الأسئلة"
-        )
-        reset_pool_btn.disabled = used_all == 0
+        reset_q_badge_text.value = str(used_all)
+        reset_questions_btn.tooltip = f"إعادة تفعيل الأسئلة المستخدمة ({used_all})"
+        has_used = used_all > 0
+        reset_questions_btn.disabled = not has_used
+        reset_questions_btn.opacity = 1.0 if has_used else 0.38
+        reset_questions_btn.border = ft.Border.all(1, ACCENT_CYAN if has_used else BORDER_SUBTLE)
+        reset_q_icon.color = ACCENT_CYAN if has_used else TEXT_MUTED
+        reset_q_badge_text.color = ACCENT_CYAN if has_used else TEXT_MUTED
 
-    def on_play_filter_change(e=None):
-        update_play_counters()
-        safe_update()
-
-    category_dropdown = make_dropdown(
-        label="التصنيف",
-        value="الكل",
-        expand=True,
-        options=[ft.dropdown.Option(c) for c in get_available_categories()],
-        on_select=on_play_filter_change,
-    )
-    difficulty_dropdown = make_dropdown(
-        label="الصعوبة",
-        value="الكل",
-        width=112,
-        options=[ft.dropdown.Option(d) for d in DIFFICULTY_FILTERS],
-        on_select=on_play_filter_change,
-    )
-
-    category_badge_text = ft.Text("", size=12, color=TEXT_PRIMARY, weight=ft.FontWeight.BOLD)
+    category_badge_text = ft.Text("", size=11, color=TEXT_PRIMARY, weight=ft.FontWeight.BOLD)
     category_badge = ft.Container(
-        padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+        padding=ft.Padding.symmetric(horizontal=9, vertical=3),
         bgcolor=ACCENT_PRIMARY,
-        border_radius=ft.BorderRadius.all(18),
+        border_radius=ft.BorderRadius.all(14),
         content=category_badge_text,
     )
 
-    difficulty_badge_text = ft.Text("", size=12, color=TEXT_PRIMARY, weight=ft.FontWeight.BOLD)
+    difficulty_badge_text = ft.Text("", size=11, color=TEXT_PRIMARY, weight=ft.FontWeight.BOLD)
     difficulty_badge = ft.Container(
-        padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+        padding=ft.Padding.symmetric(horizontal=9, vertical=3),
         bgcolor=ACCENT_WARNING,
-        border_radius=ft.BorderRadius.all(18),
+        border_radius=ft.BorderRadius.all(14),
         content=difficulty_badge_text,
     )
 
@@ -845,12 +993,37 @@ def main(page: ft.Page):
         )
         open_dialog(dlg)
 
-    report_flag_btn = ft.IconButton(
-        icon=ft.Icons.FLAG_OUTLINED,
-        icon_color=TEXT_MUTED,
-        icon_size=20,
-        tooltip="بلّغ عن سؤال",
+    report_flag_btn = ft.Container(
         on_click=open_report_dialog,
+        ink=True,
+        tooltip="بلّغ عن سؤال",
+        padding=ft.Padding.all(4),
+        border_radius=ft.BorderRadius.all(8),
+        content=ft.Icon(ft.Icons.FLAG_OUTLINED, color=TEXT_MUTED, size=19),
+    )
+
+    doubt_icon_btn = ft.Container(
+        on_click=lambda e: open_doubt_dialog(e),
+        ink=True,
+        tooltip="أشك في السؤال (رهان بنقطة)",
+        width=26,
+        height=26,
+        border_radius=ft.BorderRadius.all(8),
+        alignment=ft.Alignment.CENTER,
+        content=ft.Stack(
+            width=24,
+            height=24,
+            alignment=ft.Alignment.CENTER,
+            controls=[
+                ft.Container(
+                    width=5,
+                    height=11,
+                    bgcolor="#FFFFFF",
+                    margin=ft.Margin.only(top=4) if hasattr(ft, "Margin") else None,
+                ),
+                ft.Icon(ft.Icons.WARNING_ROUNDED, color=ACCENT_DANGER, size=23),
+            ],
+        ),
     )
 
     question_meta_row = ft.Row(
@@ -858,19 +1031,19 @@ def main(page: ft.Page):
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
-            ft.Row(spacing=6, controls=[category_badge, difficulty_badge]),
-            report_flag_btn,
+            ft.Row(spacing=5, controls=[category_badge, difficulty_badge]),
+            ft.Row(spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[doubt_icon_btn, report_flag_btn]),
         ],
     )
 
-    passed_banner_text = ft.Text("", size=13, weight=ft.FontWeight.BOLD, color="#FDE68A")
+    passed_banner_text = ft.Text("", size=12, weight=ft.FontWeight.BOLD, color="#FDE68A")
     passed_banner = ft.Container(
         visible=False,
         width=float("inf"),
-        padding=ft.Padding.symmetric(horizontal=12, vertical=6),
+        padding=ft.Padding.symmetric(horizontal=10, vertical=4),
         bgcolor="#78350F",
         border=ft.Border.all(1, ACCENT_WARNING),
-        border_radius=ft.BorderRadius.all(10),
+        border_radius=ft.BorderRadius.all(8),
         alignment=ft.Alignment.CENTER,
         content=passed_banner_text,
     )
@@ -880,30 +1053,21 @@ def main(page: ft.Page):
         alignment=ft.Alignment.CENTER,
         content=ft.Image(
             src=LOGO_SRC,
-            width=104,
-            height=104,
+            width=64,
+            height=64,
             fit=ft.BoxFit.CONTAIN,
         ),
     )
 
     question_text = ft.Text(
         current_question["q"],
-        size=18,
+        size=17,
         weight=ft.FontWeight.BOLD,
         color=TEXT_PRIMARY,
         text_align=ft.TextAlign.CENTER,
     )
 
-    # لوحة وضع الرهان والدوبل (Bet & Double)
-    bettor_dropdown = make_dropdown(
-        label="المتراهن",
-        value="",
-        expand=True,
-        options=[],
-    )
-    bet_stake_label = ft.Text("", size=12, color=ACCENT_WARNING, weight=ft.FontWeight.BOLD)
-    bet_choice_row = ft.Row(alignment=ft.MainAxisAlignment.CENTER, spacing=6)
-
+    # منطق وحوار وضع الرهان والدوبل (Bet & Double Modal)
     def get_current_bet_points() -> int:
         if bet_choice == "double":
             base_pts = get_difficulty_meta(current_question.get("difficulty", "متوسط"))["points"]
@@ -913,70 +1077,151 @@ def main(page: ft.Page):
         except ValueError:
             return 1
 
-    def refresh_bettor_dropdown():
+    def ensure_valid_bettor():
+        nonlocal selected_bettor_name
         roster = get_active_roster()
         names = [p["name"] for p in roster]
-        bettor_dropdown.options = [ft.dropdown.Option(n) for n in names]
-        if bettor_dropdown.value not in names:
-            bettor_dropdown.value = names[0] if names else ""
+        if selected_bettor_name not in names:
+            selected_bettor_name = names[0] if names else ""
 
-    def select_bet_choice(val: str):
-        nonlocal bet_choice
-        sfx.play("click")
-        bet_choice = val
-        render_bet_choice_buttons()
-        safe_update()
+    def open_bet_setup_dialog():
+        nonlocal bet_choice, selected_bettor_name
+        ensure_valid_bettor()
+        roster = get_active_roster()
+        names = [p["name"] for p in roster]
 
-    def render_bet_choice_buttons():
-        bet_choice_row.controls.clear()
-        opts = [("1", "1 نقطة"), ("2", "2 نقطة"), ("3", "3 نقاط"), ("double", "دوبل x2")]
-        for key, lbl in opts:
-            selected = bet_choice == key
-            bet_choice_row.controls.append(
-                ft.Container(
-                    on_click=lambda e, k=key: select_bet_choice(k),
-                    ink=True,
-                    padding=ft.Padding.symmetric(horizontal=10, vertical=7),
-                    bgcolor=ACCENT_WARNING if selected else SURFACE_ALT,
-                    border=ft.Border.all(1.5 if selected else 1, ACCENT_WARNING if selected else BORDER_SUBTLE),
-                    border_radius=ft.BorderRadius.all(10),
-                    content=ft.Text(
-                        lbl,
-                        size=12,
-                        weight=ft.FontWeight.BOLD,
-                        color="#0B1120" if selected else TEXT_PRIMARY,
-                    ),
+        diff = normalize_difficulty(current_question.get("difficulty"))
+        diff_meta = get_difficulty_meta(diff)
+        cat_name = current_question.get("category", "عامة")
+
+        bettor_dd = make_dropdown(
+            label="المتراهن",
+            value=selected_bettor_name if selected_bettor_name in names else (names[0] if names else ""),
+            width=300,
+            options=[ft.dropdown.Option(n) for n in names],
+        )
+        stake_lbl = ft.Text("", size=12, color=ACCENT_WARNING, weight=ft.FontWeight.BOLD)
+        choices_row = ft.Row(alignment=ft.MainAxisAlignment.CENTER, spacing=6)
+
+        def rebuild_chips():
+            choices_row.controls.clear()
+            opts = [("1", "1 نقطة"), ("2", "2 نقطة"), ("3", "3 نقاط"), ("double", "دوبل x2")]
+            for key, lbl in opts:
+                sel = bet_choice == key
+                def pick_k(ev, k=key):
+                    nonlocal bet_choice
+                    sfx.play("click")
+                    bet_choice = k
+                    rebuild_chips()
+                    safe_update()
+
+                choices_row.controls.append(
+                    ft.Container(
+                        on_click=pick_k,
+                        ink=True,
+                        padding=ft.Padding.symmetric(horizontal=9, vertical=7),
+                        bgcolor=ACCENT_WARNING if sel else SURFACE_ALT,
+                        border=ft.Border.all(1.5 if sel else 1, ACCENT_WARNING if sel else BORDER_SUBTLE),
+                        border_radius=ft.BorderRadius.all(10),
+                        content=ft.Text(
+                            lbl,
+                            size=12,
+                            weight=ft.FontWeight.BOLD,
+                            color="#0B1120" if sel else TEXT_PRIMARY,
+                        ),
+                    )
                 )
-            )
-        pts = get_current_bet_points()
-        bet_stake_label.value = f"قيمة الرهان الحالي: {pts} {'نقطة' if pts == 1 else 'نقاط'}"
+            pts = get_current_bet_points()
+            stake_lbl.value = f"قيمة الرهان: {pts} {'نقطة' if pts == 1 else 'نقاط'}"
 
-    def reveal_bet_question(e=None):
-        nonlocal question_revealed
-        if not has_active_question:
-            return
-        question_revealed = True
-        question_text.value = current_question["q"]
-        bet_setup_panel.visible = False
-        bet_resolve_panel.visible = True
-        pts = get_current_bet_points()
-        bettor_name = bettor_dropdown.value or ""
-        bet_active_info.value = f"رهان «{bettor_name}» على {pts} {'نقطة' if pts == 1 else 'نقاط'}"
-        bet_win_btn.content = f"+كسب الرهان (+{pts})"
-        bet_lose_btn.content = f"-خسر الرهان (-{pts})"
-        bet_win_btn.disabled = False
-        bet_lose_btn.disabled = False
-        sync_card_controls_state()
-        sfx.play("reveal")
-        if timer_enabled:
-            start_round_timer(DEFAULT_TIMER_SECONDS)
-        safe_update()
+        rebuild_chips()
+
+        def on_reveal_click(ev):
+            nonlocal selected_bettor_name, question_revealed, bet_resolved
+            selected_bettor_name = bettor_dd.value or (names[0] if names else "")
+            close_dialog(dlg)
+            if not has_active_question:
+                return
+            question_revealed = True
+            bet_resolved = False
+            question_text.value = current_question["q"]
+            pts = get_current_bet_points()
+            bet_active_info.value = f"«{selected_bettor_name}» • {pts} {'نقطة' if pts == 1 else 'نقاط'}"
+            bet_win_btn.content = f"+كسب الرهان (+{pts})"
+            bet_lose_btn.content = f"-خسر الرهان (-{pts})"
+            bet_win_btn.disabled = False
+            bet_lose_btn.disabled = False
+            bet_actions_row.visible = True
+            new_bet_btn.visible = False
+            bet_resolve_panel.visible = True
+            sync_card_controls_state()
+            sfx.play("reveal")
+            if timer_enabled:
+                start_round_timer(DEFAULT_TIMER_SECONDS)
+            safe_update()
+
+        dlg = ft.AlertDialog(
+            modal=True,
+            bgcolor=SURFACE,
+            shape=ft.RoundedRectangleBorder(radius=18),
+            title=ft.Row(
+                spacing=8,
+                controls=[
+                    ft.Icon(ft.Icons.CASINO, color=ACCENT_WARNING),
+                    ft.Text("الرهان والدوبل", size=17, weight=ft.FontWeight.BOLD),
+                ],
+            ),
+            content=ft.Container(
+                width=330,
+                content=ft.Column(
+                    tight=True,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=10,
+                    controls=[
+                        ft.Row(
+                            alignment=ft.MainAxisAlignment.CENTER,
+                            spacing=6,
+                            controls=[
+                                ft.Container(
+                                    padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+                                    bgcolor=get_category_color(cat_name),
+                                    border_radius=ft.BorderRadius.all(14),
+                                    content=ft.Text(cat_name, size=12, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
+                                ),
+                                ft.Container(
+                                    padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+                                    bgcolor=diff_meta["color"],
+                                    border_radius=ft.BorderRadius.all(14),
+                                    content=ft.Text(diff_meta["label"], size=12, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
+                                ),
+                            ],
+                        ),
+                        bettor_dd,
+                        choices_row,
+                        stake_lbl,
+                    ],
+                ),
+            ),
+            actions=[
+                make_btn(
+                    "اكشف السؤال",
+                    icon=ft.Icons.VISIBILITY,
+                    on_click=on_reveal_click,
+                    bgcolor=ACCENT_WARNING,
+                    color="#0B1120",
+                    width=float("inf"),
+                ),
+            ],
+            actions_alignment=ft.MainAxisAlignment.CENTER,
+        )
+        open_dialog(dlg)
 
     def resolve_bet(won: bool):
         nonlocal bet_resolved
         if bet_resolved:
             return
-        bettor_name = bettor_dropdown.value
+        ensure_valid_bettor()
+        bettor_name = selected_bettor_name
         pts = get_current_bet_points()
         roster = get_active_roster()
         idx = next((i for i, p in enumerate(roster) if p["name"] == bettor_name), None)
@@ -986,43 +1231,20 @@ def main(page: ft.Page):
         bet_resolved = True
         bet_win_btn.disabled = True
         bet_lose_btn.disabled = True
+        bet_actions_row.visible = False
+        new_bet_btn.visible = True
         stop_timer()
         if won:
+            bet_active_info.value = f"✅ «{bettor_name}» كسب الرهان (+{pts})"
             change_score(idx, pts, play_sfx=True)
             notify(f"برافو! «{bettor_name}» كسب الرهان (+{pts})!", bgcolor="#065F46")
         else:
+            bet_active_info.value = f"❌ «{bettor_name}» خسر الرهان (-{pts})"
             change_score(idx, -pts, play_sfx=True)
             notify(f"للأسف! «{bettor_name}» خسر الرهان (-{pts}).", bgcolor="#7F1D1D")
         safe_update()
 
-    bet_setup_panel = ft.Container(
-        visible=False,
-        width=float("inf"),
-        padding=ft.Padding.all(12),
-        bgcolor=SURFACE_ALT,
-        border=ft.Border.all(1, ACCENT_WARNING),
-        border_radius=ft.BorderRadius.all(14),
-        content=ft.Column(
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=10,
-            controls=[
-                ft.Text("حدد المتراهن وقيمة الرهان قبل كشف السؤال", size=13, color="#FDE68A", weight=ft.FontWeight.BOLD),
-                bettor_dropdown,
-                bet_choice_row,
-                bet_stake_label,
-                make_btn(
-                    "اكشف السؤال",
-                    icon=ft.Icons.VISIBILITY,
-                    on_click=reveal_bet_question,
-                    bgcolor=ACCENT_WARNING,
-                    color="#0B1120",
-                    width=float("inf"),
-                ),
-            ],
-        ),
-    )
-
-    bet_active_info = ft.Text("", size=12, color="#FDE68A", weight=ft.FontWeight.BOLD)
+    bet_active_info = ft.Text("", size=11, color="#FDE68A", weight=ft.FontWeight.BOLD)
     bet_win_btn = make_btn(
         "+كسب الرهان",
         on_click=lambda e: resolve_bet(True),
@@ -1037,37 +1259,49 @@ def main(page: ft.Page):
         expand=True,
         compact=True,
     )
+    bet_actions_row = ft.Row(spacing=6, controls=[bet_win_btn, bet_lose_btn])
+    new_bet_btn = make_btn(
+        "رهان جديد",
+        icon=ft.Icons.CASINO,
+        on_click=lambda e: pick_random_question(),
+        bgcolor=ACCENT_WARNING,
+        color="#0B1120",
+        width=float("inf"),
+        compact=True,
+    )
+    new_bet_btn.visible = False
     bet_resolve_panel = ft.Container(
         visible=False,
         width=float("inf"),
-        padding=ft.Padding.symmetric(horizontal=10, vertical=8),
+        padding=ft.Padding.symmetric(horizontal=8, vertical=6),
         bgcolor=SURFACE_ALT,
         border=ft.Border.all(1, BORDER_SUBTLE),
-        border_radius=ft.BorderRadius.all(12),
+        border_radius=ft.BorderRadius.all(10),
         content=ft.Column(
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=8,
+            spacing=5,
             controls=[
                 bet_active_info,
-                ft.Row(spacing=8, controls=[bet_win_btn, bet_lose_btn]),
+                bet_actions_row,
+                new_bet_btn,
             ],
         ),
     )
 
     # صندوق التغشيشة (Hint) وصندوق الإجابة
-    hint_value_text = ft.Text("", size=14, color="#FDE68A", weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER)
+    hint_value_text = ft.Text("", size=13, color="#FDE68A", weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER)
     hint_box = ft.Container(
         visible=False,
         width=float("inf"),
-        padding=ft.Padding.symmetric(horizontal=12, vertical=8),
+        padding=ft.Padding.symmetric(horizontal=10, vertical=6),
         bgcolor="#451A03",
         border=ft.Border.all(1, ACCENT_WARNING),
-        border_radius=ft.BorderRadius.all(12),
+        border_radius=ft.BorderRadius.all(10),
         content=ft.Row(
             alignment=ft.MainAxisAlignment.CENTER,
             spacing=6,
             controls=[
-                ft.Icon(ft.Icons.LIGHTBULB, color=ACCENT_WARNING, size=18),
+                ft.Icon(ft.Icons.LIGHTBULB, color=ACCENT_WARNING, size=16),
                 ft.Container(content=hint_value_text, expand=True),
             ],
         ),
@@ -1075,7 +1309,7 @@ def main(page: ft.Page):
 
     answer_value_text = ft.Text(
         "",
-        size=16,
+        size=15,
         color="#6EE7B7",
         weight=ft.FontWeight.BOLD,
         text_align=ft.TextAlign.CENTER,
@@ -1083,15 +1317,15 @@ def main(page: ft.Page):
     answer_box = ft.Container(
         visible=False,
         width=float("inf"),
-        padding=ft.Padding.symmetric(horizontal=14, vertical=10),
+        padding=ft.Padding.symmetric(horizontal=12, vertical=7),
         bgcolor="#064E3B",
         border=ft.Border.all(1, ACCENT_SUCCESS),
-        border_radius=ft.BorderRadius.all(14),
+        border_radius=ft.BorderRadius.all(12),
         content=ft.Row(
             alignment=ft.MainAxisAlignment.CENTER,
-            spacing=8,
+            spacing=6,
             controls=[
-                ft.Icon(ft.Icons.CHECK_CIRCLE, color=ACCENT_SUCCESS, size=20),
+                ft.Icon(ft.Icons.CHECK_CIRCLE, color=ACCENT_SUCCESS, size=18),
                 ft.Container(content=answer_value_text, expand=True),
             ],
         ),
@@ -1300,15 +1534,15 @@ def main(page: ft.Page):
             ink=True,
             tooltip=tooltip,
             expand=True,
-            padding=ft.Padding.symmetric(horizontal=4, vertical=6),
+            padding=ft.Padding.symmetric(horizontal=4, vertical=5),
             bgcolor=SURFACE_ALT,
             border=ft.Border.all(1, BORDER_SUBTLE),
-            border_radius=ft.BorderRadius.all(10),
-            content=ft.Column(
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=2,
+            border_radius=ft.BorderRadius.all(9),
+            content=ft.Row(
+                alignment=ft.MainAxisAlignment.CENTER,
+                spacing=3,
                 controls=[
-                    ft.Icon(icon, size=17, color=color),
+                    ft.Icon(icon, size=14, color=color),
                     ft.Text(label, size=10, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY, max_lines=1),
                 ],
             ),
@@ -1426,7 +1660,8 @@ def main(page: ft.Page):
     def sync_card_controls_state():
         can_interact = has_active_question and question_revealed and bool(current_question["a"])
         toggle_answer_btn.disabled = not can_interact
-        doubt_btn.disabled = not can_interact
+        doubt_icon_btn.disabled = not can_interact
+        doubt_icon_btn.opacity = 1.0 if can_interact else 0.35
         powerups_bar.visible = can_interact
         if answer_visible and can_interact:
             toggle_answer_btn.content = "إخفاء الإجابة"
@@ -1438,16 +1673,16 @@ def main(page: ft.Page):
     def pick_random_question(e=None, force_category: str | None = None, auto_reveal: bool = False):
         nonlocal has_active_question, question_revealed, answer_visible, bank_dirty, bet_resolved, passed_to_name
         stop_timer()
-        selected_cat = (force_category or category_dropdown.value or "الكل").strip()
-        selected_diff = "الكل" if force_category else (difficulty_dropdown.value or "الكل").strip()
+        cat_filter = (force_category or selected_category or "الكل").strip()
+        diff_filter = "الكل" if force_category else (selected_difficulty or "الكل").strip()
 
         with data_lock:
             available = [
                 i
                 for i, q in enumerate(questions)
                 if not q.get("used", False)
-                and (selected_cat == "الكل" or q.get("category", "عامة").strip() == selected_cat)
-                and (selected_diff == "الكل" or normalize_difficulty(q.get("difficulty")) == selected_diff)
+                and (cat_filter == "الكل" or q.get("category", "عامة").strip() == cat_filter)
+                and (diff_filter == "الكل" or normalize_difficulty(q.get("difficulty")) == diff_filter)
             ]
             if not available:
                 chosen = None
@@ -1463,15 +1698,14 @@ def main(page: ft.Page):
         passed_to_name = ""
         bet_resolved = False
         welcome_logo.visible = False
-        bet_setup_panel.visible = False
         bet_resolve_panel.visible = False
 
         if chosen is None:
             has_active_question = False
             question_revealed = False
             current_question["q"] = (
-                f"انتهت الأسئلة المتاحة ({selected_cat} / {selected_diff})!\n"
-                "غيّر التصنيف أو الصعوبة، أو اضغط «إعادة تفعيل الأسئلة»."
+                f"انتهت الأسئلة المتاحة ({cat_filter} / {diff_filter})!\n"
+                "غيّر التصفية أو اضغط أيقونة إعادة تفعيل الأسئلة بالأعلى."
             )
             current_question["a"] = ""
             current_question["category"] = ""
@@ -1499,17 +1733,24 @@ def main(page: ft.Page):
 
             if game_mode == GAME_MODE_BET and not auto_reveal:
                 question_revealed = False
-                question_text.value = "🎰 السؤال جاهز! حدد الرهان ثم اضغط «اكشف السؤال»"
-                refresh_bettor_dropdown()
-                render_bet_choice_buttons()
-                bet_setup_panel.visible = True
+                question_text.value = "🎰 حدد الرهان من النافذة المنبثقة ثم اكشف السؤال..."
                 sfx.play("click")
+                sync_card_controls_state()
+                update_play_counters()
+                safe_update()
+                open_bet_setup_dialog()
+                return
             else:
                 question_revealed = True
                 question_text.value = chosen["q"]
                 if game_mode == GAME_MODE_BET:
-                    bet_resolve_panel.visible = True
+                    ensure_valid_bettor()
+                    bet_resolved = False
                     pts = get_current_bet_points()
+                    bet_active_info.value = f"«{selected_bettor_name}» • {pts} {'نقطة' if pts == 1 else 'نقاط'}"
+                    bet_actions_row.visible = True
+                    new_bet_btn.visible = False
+                    bet_resolve_panel.visible = True
                     bet_win_btn.disabled = False
                     bet_lose_btn.disabled = False
                     bet_win_btn.content = f"+كسب الرهان (+{pts})"
@@ -1614,11 +1855,7 @@ def main(page: ft.Page):
             if not (0 <= index < len(roster)):
                 return
             old_score = int(roster[index]["score"])
-            new_score = max(0, old_score + int(delta))
-            if new_score == old_score and delta < 0:
-                if play_sfx:
-                    sfx.play("wrong")
-                return
+            new_score = old_score + int(delta)
             roster[index]["score"] = new_score
             if game_mode != GAME_MODE_SUDDEN_DEATH and delta > 0 and new_score >= int(target_score):
                 winner_name = roster[index]["name"]
@@ -1662,12 +1899,12 @@ def main(page: ft.Page):
                 notify(f"☕ «{eliminated_name}» خلّصت كوباياته وخرج من القعدة!", bgcolor="#7F1D1D")
             safe_update()
 
-    players_play_column = ft.Column(spacing=10, scroll=ft.ScrollMode.AUTO, expand=True)
+    players_play_column = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO, expand=True)
 
     def render_play_players():
         players_play_column.controls.clear()
         update_play_counters()
-        refresh_bettor_dropdown()
+        ensure_valid_bettor()
 
         with data_lock:
             roster_snapshot = [
@@ -1685,22 +1922,24 @@ def main(page: ft.Page):
             empty_label = "الفرق" if play_style == PLAY_STYLE_TEAMS else "اللاعبين"
             players_play_column.controls.append(
                 ft.Container(
-                    padding=ft.Padding.all(18),
+                    padding=ft.Padding.all(14),
                     bgcolor=SURFACE,
                     border=ft.Border.all(1, BORDER_SUBTLE),
-                    border_radius=ft.BorderRadius.all(14),
+                    border_radius=ft.BorderRadius.all(12),
                     alignment=ft.Alignment.CENTER,
                     content=ft.Text(
                         f"لا يوجد {empty_label} بعد. أضف من تبويب «اللاعبين والجولة».",
                         color=TEXT_MUTED,
+                        size=13,
                         text_align=ft.TextAlign.CENTER,
                     ),
                 )
             )
             return
 
+        dense_mode = len(roster_snapshot) >= 5
         max_score = max(p["score"] for p in roster_snapshot)
-        grid_row = ft.ResponsiveRow(spacing=8, run_spacing=8)
+        grid_row = ft.ResponsiveRow(spacing=6, run_spacing=6)
 
         for i, p in enumerate(roster_snapshot):
             score = p["score"]
@@ -1713,132 +1952,149 @@ def main(page: ft.Page):
 
             card_border = ACCENT_DANGER if is_eliminated else (ACCENT_WARNING if is_leader else BORDER_SUBTLE)
 
-            header_controls = []
+            name_items = []
             if is_leader:
-                header_controls.append(ft.Icon(ft.Icons.WORKSPACE_PREMIUM, size=15, color=ACCENT_WARNING))
+                name_items.append(ft.Icon(ft.Icons.WORKSPACE_PREMIUM, size=14, color=ACCENT_WARNING))
             elif play_style == PLAY_STYLE_TEAMS:
-                header_controls.append(ft.Icon(ft.Icons.GROUPS, size=15, color=ACCENT_CYAN))
-            header_controls.append(
+                name_items.append(ft.Icon(ft.Icons.GROUPS, size=14, color=ACCENT_CYAN))
+            name_items.append(
                 ft.Text(
                     p["name"],
-                    size=14,
+                    size=13,
                     weight=ft.FontWeight.BOLD,
                     color=TEXT_PRIMARY,
                     max_lines=1,
                     overflow=ft.TextOverflow.ELLIPSIS,
+                    expand=True,
                 )
             )
 
-            card_body: list[ft.Control] = [
-                ft.Row(
-                    alignment=ft.MainAxisAlignment.CENTER,
-                    spacing=4,
-                    controls=header_controls,
-                ),
-            ]
+            row1 = ft.Row(
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=4,
+                controls=[
+                    ft.Row(expand=True, spacing=3, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=name_items),
+                    ft.Text(f"⚡{pu_left}/4", size=10, color=TEXT_MUTED, weight=ft.FontWeight.W_600),
+                ],
+            )
+
+            card_body: list[ft.Control] = [row1]
 
             if play_style == PLAY_STYLE_TEAMS and members:
                 card_body.append(
                     ft.Text(
                         " • ".join(members),
-                        size=10,
+                        size=9,
                         color=TEXT_MUTED,
                         max_lines=1,
                         overflow=ft.TextOverflow.ELLIPSIS,
-                        text_align=ft.TextAlign.CENTER,
                     )
                 )
 
             if is_sudden:
                 cups_row = ft.Row(
-                    alignment=ft.MainAxisAlignment.CENTER,
-                    spacing=4,
+                    spacing=2,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     controls=[
                         ft.Icon(
                             ft.Icons.LOCAL_CAFE,
-                            size=20,
+                            size=16,
                             color=ACCENT_WARNING if cup_i < lives else "#334155",
                         )
                         for cup_i in range(DEFAULT_LIVES)
                     ],
                 )
-                card_body.append(cups_row)
                 if is_eliminated:
-                    card_body.append(
-                        ft.Container(
-                            padding=ft.Padding.symmetric(horizontal=8, vertical=4),
-                            bgcolor="#7F1D1D",
-                            border_radius=ft.BorderRadius.all(8),
-                            content=ft.Text("خرج من القعدة", size=11, weight=ft.FontWeight.BOLD, color="#FCA5A5"),
-                        )
+                    action_ctrl = ft.Container(
+                        padding=ft.Padding.symmetric(horizontal=6, vertical=3),
+                        bgcolor="#7F1D1D",
+                        border_radius=ft.BorderRadius.all(6),
+                        content=ft.Text("خرج من القعدة", size=10, weight=ft.FontWeight.BOLD, color="#FCA5A5"),
                     )
                 else:
-                    card_body.append(
-                        make_btn(
-                            "-كوباية (غلط)",
-                            on_click=lambda e, idx=i: lose_life(idx),
-                            bgcolor="#991B1B",
-                            color=TEXT_PRIMARY,
-                            width=float("inf"),
-                            compact=True,
-                        )
+                    action_ctrl = ft.Container(
+                        on_click=lambda e, idx=i: lose_life(idx),
+                        ink=True,
+                        padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+                        bgcolor="#991B1B",
+                        border_radius=ft.BorderRadius.all(8),
+                        content=ft.Text("-كوباية", size=11, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
                     )
+                card_body.append(
+                    ft.Row(
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[cups_row, action_ctrl],
+                    )
+                )
             else:
-                progress = min(1.0, score / max(1, int(target_score)))
+                progress = max(0.0, min(1.0, score / max(1, int(target_score))))
                 card_body.append(
                     ft.ProgressBar(
                         value=progress,
-                        bar_height=5,
+                        bar_height=3,
                         color=ACCENT_WARNING if is_leader else ACCENT_PRIMARY,
                         bgcolor=SURFACE_ALT,
-                        border_radius=ft.BorderRadius.all(4),
+                        border_radius=ft.BorderRadius.all(3),
                     )
+                )
+                minus_btn = ft.Container(
+                    on_click=lambda e, idx=i: change_score(idx, -1),
+                    ink=True,
+                    padding=ft.Padding.all(2),
+                    border_radius=ft.BorderRadius.all(14),
+                    content=ft.Icon(
+                        ft.Icons.REMOVE_CIRCLE,
+                        color=ACCENT_DANGER,
+                        size=22,
+                    ),
+                )
+                plus_btn = ft.Container(
+                    on_click=lambda e, idx=i: change_score(idx, 1),
+                    ink=True,
+                    padding=ft.Padding.all(2),
+                    border_radius=ft.BorderRadius.all(14),
+                    content=ft.Icon(
+                        ft.Icons.ADD_CIRCLE,
+                        color=ACCENT_SUCCESS,
+                        size=22,
+                    ),
                 )
                 card_body.append(
                     ft.Row(
-                        alignment=ft.MainAxisAlignment.CENTER,
-                        spacing=4,
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            ft.IconButton(
-                                icon=ft.Icons.REMOVE_CIRCLE,
-                                icon_color=ACCENT_DANGER if score > 0 else BORDER_SUBTLE,
-                                icon_size=26,
-                                disabled=score <= 0,
-                                on_click=lambda e, idx=i: change_score(idx, -1),
-                            ),
+                            minus_btn,
                             ft.Container(
-                                width=42,
-                                padding=ft.Padding.symmetric(vertical=4),
+                                width=40,
+                                padding=ft.Padding.symmetric(vertical=2),
                                 bgcolor=SURFACE_ALT,
-                                border=ft.Border.all(1, BORDER_SUBTLE),
-                                border_radius=ft.BorderRadius.all(10),
+                                border=ft.Border.all(1, ACCENT_DANGER if score < 0 else BORDER_SUBTLE),
+                                border_radius=ft.BorderRadius.all(8),
                                 alignment=ft.Alignment.CENTER,
-                                content=ft.Text(str(score), size=17, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY),
+                                content=ft.Text(
+                                    str(score),
+                                    size=15,
+                                    weight=ft.FontWeight.BOLD,
+                                    color=ACCENT_DANGER if score < 0 else TEXT_PRIMARY,
+                                ),
                             ),
-                            ft.IconButton(
-                                icon=ft.Icons.ADD_CIRCLE,
-                                icon_color=ACCENT_SUCCESS,
-                                icon_size=26,
-                                on_click=lambda e, idx=i: change_score(idx, 1),
-                            ),
+                            plus_btn,
                         ],
                     )
                 )
 
-            card_body.append(
-                ft.Text(f"⚡ مساعدات: {pu_left}/4", size=10, color=TEXT_MUTED)
-            )
-
             card = ft.Container(
                 col=6,
-                padding=ft.Padding.symmetric(horizontal=9, vertical=9),
+                padding=ft.Padding.symmetric(horizontal=8, vertical=4 if dense_mode else 6),
                 bgcolor=SURFACE,
                 opacity=0.45 if is_eliminated else 1.0,
                 border=ft.Border.all(1.5 if (is_leader or is_eliminated) else 1, card_border),
-                border_radius=ft.BorderRadius.all(16),
+                border_radius=ft.BorderRadius.all(12),
                 content=ft.Column(
-                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                    spacing=6,
+                    spacing=3 if dense_mode else 4,
                     controls=card_body,
                 ),
             )
@@ -1853,6 +2109,7 @@ def main(page: ft.Page):
         bgcolor=ACCENT_PRIMARY,
         color=TEXT_PRIMARY,
         expand=True,
+        compact=True,
     )
     toggle_answer_btn = make_btn(
         "إظهار الإجابة",
@@ -1861,28 +2118,13 @@ def main(page: ft.Page):
         outlined=True,
         expand=True,
         disabled=True,
-    )
-    doubt_btn = make_btn(
-        "أشك في السؤال (رهان بنقطة)",
-        icon=ft.Icons.GAVEL,
-        on_click=open_doubt_dialog,
-        outlined=True,
-        width=float("inf"),
-        disabled=True,
-        compact=True,
-    )
-    reset_pool_btn = make_btn(
-        "إعادة تفعيل كل الأسئلة",
-        icon=ft.Icons.RESTORE,
-        on_click=reset_questions_pool,
-        outlined=True,
         compact=True,
     )
 
     question_hero_card = ft.Container(
         width=float("inf"),
-        padding=ft.Padding.all(14),
-        border_radius=ft.BorderRadius.all(18),
+        padding=ft.Padding.symmetric(horizontal=12, vertical=10),
+        border_radius=ft.BorderRadius.all(16),
         border=ft.Border.all(1, BORDER_SUBTLE),
         gradient=ft.LinearGradient(
             begin=ft.Alignment.TOP_LEFT,
@@ -1891,25 +2133,22 @@ def main(page: ft.Page):
         ),
         content=ft.Column(
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=10,
+            spacing=7,
             controls=[
-                ft.Row(spacing=8, controls=[category_dropdown, difficulty_dropdown]),
                 question_meta_row,
                 passed_banner,
                 welcome_logo,
                 ft.Container(
                     width=float("inf"),
-                    padding=ft.Padding.symmetric(horizontal=4, vertical=4),
+                    padding=ft.Padding.symmetric(horizontal=2, vertical=2),
                     alignment=ft.Alignment.CENTER,
                     content=question_text,
                 ),
-                bet_setup_panel,
-                bet_resolve_panel,
                 hint_box,
                 answer_box,
                 powerups_bar,
                 ft.Row(spacing=8, controls=[new_question_btn, toggle_answer_btn]),
-                doubt_btn,
+                bet_resolve_panel,
             ],
         ),
     )
@@ -1920,59 +2159,38 @@ def main(page: ft.Page):
         controls=[
             ft.Row(
                 spacing=6,
-                controls=[
-                    mode_badge_pill,
-                    ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=8, vertical=5),
-                        bgcolor=SURFACE,
-                        border=ft.Border.all(1, BORDER_SUBTLE),
-                        border_radius=ft.BorderRadius.all(10),
-                        content=target_badge_text,
-                    ),
-                    ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=8, vertical=5),
-                        bgcolor=SURFACE,
-                        border=ft.Border.all(1, BORDER_SUBTLE),
-                        border_radius=ft.BorderRadius.all(10),
-                        content=remaining_badge_text,
-                    ),
-                ],
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[filter_pill, timer_chip],
             ),
             ft.Row(
-                spacing=0,
-                controls=[
-                    timer_toggle_btn,
-                    ft.IconButton(
-                        icon=ft.Icons.REFRESH,
-                        icon_color=TEXT_MUTED,
-                        icon_size=20,
-                        tooltip="تصفير الجولة والأرواح والمساعدات",
-                        on_click=reset_round_state,
-                    ),
-                ],
+                spacing=6,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[reset_scores_btn, reset_questions_btn],
             ),
         ],
     )
 
-    play_roster_title = ft.Text("لوحة اللاعبين", size=14, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY)
+    play_roster_title = ft.Text("لوحة اللاعبين", size=13, weight=ft.FontWeight.BOLD, color=TEXT_PRIMARY)
 
     play_view = ft.Column(
         expand=True,
-        spacing=9,
+        spacing=6,
         controls=[
             play_status_bar,
-            timer_container,
             question_hero_card,
             ft.Row(
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    play_roster_title,
-                    ft.Text("تُحفظ النتائج تلقائياً", size=11, color=TEXT_MUTED),
+                    ft.Row(spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[play_roster_title, mode_badge_pill]),
+                    ft.Row(
+                        spacing=8,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[target_badge_text, remaining_badge_text],
+                    ),
                 ],
             ),
             players_play_column,
-            ft.Row(alignment=ft.MainAxisAlignment.CENTER, controls=[reset_pool_btn]),
         ],
     )
 
@@ -1993,7 +2211,6 @@ def main(page: ft.Page):
         render_mode_selector()
         render_play_players()
         if game_mode != GAME_MODE_BET:
-            bet_setup_panel.visible = False
             bet_resolve_panel.visible = False
             if has_active_question and not question_revealed:
                 question_text.value = current_question["q"]
@@ -2607,13 +2824,12 @@ def main(page: ft.Page):
     questions_list_view = ft.ListView(spacing=8, expand=True)
 
     def refresh_category_dropdowns():
+        nonlocal selected_category
         cats = get_available_categories()
-        all_opts = [ft.dropdown.Option(c) for c in cats]
         non_all_opts = [ft.dropdown.Option(c) for c in cats if c != "الكل"]
 
-        category_dropdown.options = all_opts
-        if category_dropdown.value not in cats:
-            category_dropdown.value = "الكل"
+        if selected_category not in cats:
+            selected_category = "الكل"
 
         new_cat_input.options = non_all_opts
         if new_cat_input.value not in [c for c in cats if c != "الكل"]:
@@ -3071,11 +3287,17 @@ def main(page: ft.Page):
     )
 
     # =========================================================================
-    # شريط التنقل السفلي (Navigation Bar) مع العرض الكسول للتبويبات
+    # شريط التنقل السفلي النحيف (Slim Bottom Navigation Bar)
     # =========================================================================
-    def on_nav_change(e):
+    nav_items_meta = [
+        (0, ft.Icons.SPORTS_ESPORTS, "اللعب"),
+        (1, ft.Icons.PEOPLE, "اللاعبين والجولة"),
+        (2, ft.Icons.QUIZ, "بنك الأسئلة"),
+    ]
+    nav_tabs_row = ft.Row(alignment=ft.MainAxisAlignment.SPACE_AROUND, spacing=6)
+
+    def switch_tab(idx: int):
         nonlocal active_tab, setup_dirty, bank_dirty
-        idx = e.control.selected_index
         active_tab = idx
 
         play_view.visible = idx == 0
@@ -3091,19 +3313,45 @@ def main(page: ft.Page):
             render_questions_bank()
             bank_dirty = False
 
+        render_bottom_nav()
         safe_update()
 
-    NavDest = getattr(ft, "NavigationBarDestination", getattr(ft, "NavigationDestination", None))
-    page.navigation_bar = ft.NavigationBar(
-        selected_index=0,
+    def render_bottom_nav():
+        nav_tabs_row.controls.clear()
+        for tab_idx, ic, lbl in nav_items_meta:
+            is_sel = active_tab == tab_idx
+            nav_tabs_row.controls.append(
+                ft.Container(
+                    expand=True,
+                    on_click=lambda e, i=tab_idx: switch_tab(i),
+                    ink=True,
+                    padding=ft.Padding.symmetric(horizontal=6, vertical=4),
+                    bgcolor="#23314E" if is_sel else ft.Colors.TRANSPARENT,
+                    border_radius=ft.BorderRadius.all(12),
+                    content=ft.Column(
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        alignment=ft.MainAxisAlignment.CENTER,
+                        spacing=1,
+                        controls=[
+                            ft.Icon(ic, size=19, color=ACCENT_CYAN if is_sel else TEXT_MUTED),
+                            ft.Text(
+                                lbl,
+                                size=10,
+                                weight=ft.FontWeight.BOLD if is_sel else ft.FontWeight.W_500,
+                                color=TEXT_PRIMARY if is_sel else TEXT_MUTED,
+                                max_lines=1,
+                            ),
+                        ],
+                    ),
+                )
+            )
+
+    render_bottom_nav()
+    page.bottom_appbar = ft.BottomAppBar(
         bgcolor=SURFACE,
-        indicator_color="#2E3B59",
-        on_change=on_nav_change,
-        destinations=[
-            NavDest(icon=ft.Icons.SPORTS_ESPORTS, label="اللعب"),
-            NavDest(icon=ft.Icons.PEOPLE, label="اللاعبين والجولة"),
-            NavDest(icon=ft.Icons.QUIZ, label="بنك الأسئلة"),
-        ],
+        height=54,
+        padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+        content=nav_tabs_row,
     )
 
     # =========================================================================

@@ -110,7 +110,7 @@ def normalize_participant(item: dict, include_members: bool = False) -> dict | N
     if not name:
         return None
     try:
-        score = max(0, int(item.get("score", 0)))
+        score = int(item.get("score", 0))
     except (TypeError, ValueError):
         score = 0
     try:
